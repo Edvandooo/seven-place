@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVEN PLACE — Puzzle Maze Game</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pixel & Monospace Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Silkscreen:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            void: '#000000',
+            cyanCrisp: '#22d3ee',
+            cyanNeon: '#00e5ff',
+            cyanPale: '#a5f3fc',
+            tileFill: '#d8fbff',
+            indigoBot: '#2b2ea6',
+            indigoAccent: '#3730a3',
+            indigoDark: '#171a4a',
+          },
+          fontFamily: {
+            pixel: ['"Silkscreen"', 'monospace'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      border-radius: 0 !important;
+    }
+
+    html, body {
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Crisp pixel title effect */
+    .hero-title {
+      font-family: 'Silkscreen', monospace;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 0.98;
+      background: linear-gradient(180deg, #e0faff 0%, #a5f3fc 42%, #22d3ee 58%, #0891b2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 0 #164e63);
+    }
+
+    /* Crisp pixel-art rendering */
+    .pixelated {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Keycap button styling */
+    .keycap {
+      background: #ffffff;
+      color: #000000;
+      border: 2px solid #d1d5db;
+      box-shadow: 0 3px 0 #6b7280;
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .keycap:active, .keycap.pressed {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #6b7280;
+    }
+
+    /* Maze Grid */
+    #maze-grid {
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+      gap: 2px;
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cell-empty {
+      background: transparent;
+    }
+
+    .cell-path {
+      background: #d8fbff;
+      border: 2px solid #000000;
+      outline: 2px solid #a5f3fc;
+      outline-offset: -1px;
+    }
+
+    .cell-goal {
+      background: #fef9c3;
+      border: 2px solid #000000;
+      outline: 2px solid #fde047;
+      outline-offset: -1px;
+    }
+
+    .cell-door-brown {
+      background: #ffffff;
+      border: 2px solid #000000;
+      outline: 2px solid #a5f3fc;
+      outline-offset: -1px;
+    }
+
+    .cell-block-red {
+      background: #fee2e2;
+      border: 2px solid #dc2626;
+      outline: 2px solid #a5f3fc;
+      outline-offset: -1px;
+    }
+
+    .cell-block-green {
+      background: #dcfce7;
+      border: 2px solid #16a34a;
+      outline: 2px solid #a5f3fc;
+      outline-offset: -1px;
+    }
+
+    /* Focus outline for playable demo */
+    .demo-focused {
+      box-shadow: 0 0 0 1px #22d3ee;
+    }
+  </style>
+</head>
+<body class="bg-black text-white min-h-screen flex flex-col">
+
+  <!-- TOP NAVBAR -->
+  <header class="w-full border-b border-cyanCrisp/30 bg-black sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
+      <!-- Logo -->
+      <a href="#" class="flex items-center gap-3 group shrink-0">
+        <!-- Mascot Pixel Icon -->
+        <svg class="w-7 h-7 pixelated shrink-0" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="2" y="0" width="8" height="12" fill="#2b2ea6"/>
+          <rect x="0" y="2" width="12" height="8" fill="#2b2ea6"/>
+          <rect x="1" y="1" width="10" height="10" fill="#2b2ea6"/>
+          <rect x="3" y="3" width="1.6" height="3.5" fill="#ffffff"/>
+          <rect x="7.4" y="3" width="1.6" height="3.5" fill="#ffffff"/>
+          <rect x="2" y="8" width="8" height="1.2" fill="#ffffff"/>
+          <rect x="3" y="9.2" width="6" height="1.1" fill="#ffffff"/>
+        </svg>
+        <span class="font-pixel text-lg sm:text-xl tracking-wider text-white group-hover:text-cyanCrisp transition-colors">
+          SEVEN PLACE
+        </span>
+      </a>
+
+      <!-- Nav Links & Actions -->
+      <nav class="flex items-center gap-3 sm:gap-5">
+        <a href="#logic" data-i18n="navLogic" class="hidden md:inline-block font-pixel text-xs tracking-wider text-white hover:text-cyanCrisp transition-colors">LÓGICA</a>
+        <a href="#controls" data-i18n="navControls" class="hidden md:inline-block font-pixel text-xs tracking-wider text-white hover:text-cyanCrisp transition-colors">CONTROLES</a>
+        <a href="#download" data-i18n="navDownload" class="hidden lg:inline-block font-pixel text-xs tracking-wider text-white hover:text-cyanCrisp transition-colors">BAIXAR</a>
+
+        <!-- Language Switcher PT-BR | EN -->
+        <div class="flex items-center border border-cyanCrisp/50 bg-black font-pixel text-[11px] sm:text-xs">
+          <button
+            id="btn-pt"
+            type="button"
+            onclick="setLang('pt')"
+            class="px-2.5 py-1.5 bg-cyanCrisp text-black transition-colors cursor-pointer"
+          >PT-BR</button>
+          <span class="text-cyanCrisp/40">|</span>
+          <button
+            id="btn-en"
+            type="button"
+            onclick="setLang('en')"
+            class="px-2.5 py-1.5 text-cyanCrisp hover:bg-indigoDark transition-colors cursor-pointer"
+          >EN</button>
+        </div>
+
+        <a
+          href="https://www.mediafire.com/file/0y3lt12rr8pn310/Seven_Place_Demo%25282%2529.apk/file"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-i18n="navApk"
+          class="hidden sm:inline-block font-pixel text-xs tracking-wider px-4 py-2 border border-cyanCrisp text-cyanCrisp hover:bg-cyanCrisp hover:text-black transition-colors"
+        >BAIXAR APK</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 w-full">
+    <!-- HERO SECTION -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-10 pb-12 lg:pt-14 lg:pb-14">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+        <!-- Left Column: Title, Tagline, CTAs -->
+        <div class="lg:col-span-6 flex flex-col items-start">
+          <div class="inline-flex items-center gap-2 border border-cyanCrisp/40 px-3 py-1 mb-4 text-[11px] font-pixel text-cyanCrisp">
+            <span>DEV: CARLOS EDUARDO</span>
+          </div>
+          <h1 class="hero-title text-5xl sm:text-6xl xl:text-7xl mb-5 tracking-tight">
+            SEVEN PLACE
+          </h1>
+          <p
+            data-i18n="heroTagline"
+            class="font-mono text-base sm:text-lg text-gray-200 max-w-md leading-relaxed mb-7"
+          >
+            furtividade em grade. colete as chaves, esconda-se nos armários [A] e planeje cada passo: a cada 1 seu, o inimigo anda 2.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <a
+              href="https://www.mediafire.com/file/0y3lt12rr8pn310/Seven_Place_Demo%25282%2529.apk/file"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="btnDownloadApk"
+              class="font-pixel text-xs sm:text-sm px-5 py-3.5 bg-cyanCrisp text-black font-bold border border-cyanCrisp hover:bg-cyanPale transition-colors cursor-pointer"
+            >
+              BAIXAR NO CELULAR (APK)
+            </a>
+            <button
+              type="button"
+              onclick="openPcModal()"
+              data-i18n="btnPcSoon"
+              class="font-pixel text-xs sm:text-sm px-5 py-3.5 bg-indigoDark text-cyanCrisp font-bold border border-cyanCrisp hover:bg-indigoBot hover:text-white transition-colors cursor-pointer"
+            >
+              PC (EM BREVE / EMULADOR)
+            </button>
+            <a
+              href="#demo-area"
+              onclick="focusDemo(event)"
+              data-i18n="btnPlayWeb"
+              class="font-pixel text-xs sm:text-sm px-5 py-3.5 bg-black text-white font-bold border border-cyanCrisp/60 hover:border-cyanCrisp hover:text-cyanCrisp transition-colors cursor-pointer"
+            >
+              JOGAR DEMO WEB
+            </a>
+          </div>
+
+          <!-- Status Bar for Demo -->
+          <div class="mt-7 w-full max-w-md border border-cyanCrisp/40 bg-black p-3 flex flex-col gap-2 text-xs font-mono">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 shrink-0">
+                <span data-i18n="hudKeysLabel" class="text-cyanCrisp font-bold">CHAVES:</span>
+                <span id="hud-keys" class="flex items-center gap-1.5">
+                  <span id="key-badge-yellow" class="w-3.5 h-3.5 inline-block border border-yellow-500/40 bg-transparent" title="Yellow Key"></span>
+                  <span id="key-badge-red" class="w-3.5 h-3.5 inline-block border border-red-500/40 bg-transparent" title="Red Key"></span>
+                  <span id="key-badge-green" class="w-3.5 h-3.5 inline-block border border-green-500/40 bg-transparent" title="Green Key"></span>
+                </span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span><span data-i18n="hudStepsLabel" class="text-cyanCrisp font-bold">PASSOS:</span> <span id="hud-steps">0</span></span>
+                <span id="hud-state" data-i18n="hudExposed" class="px-1.5 py-0.5 border border-red-500/60 text-red-300 text-[10px] font-pixel">EXPOSTO</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-cyanCrisp/20">
+              <div id="hud-status" data-i18n="hudReady" class="text-cyanPale truncate">
+                Use WASD/Setas, Z avança inimigo, X desfaz
+              </div>
+              <button
+                type="button"
+                onclick="resetGame()"
+                data-i18n="btnReset"
+                class="font-pixel text-[10px] px-2 py-1 border border-cyanCrisp/60 text-cyanCrisp hover:bg-cyanCrisp hover:text-black transition-colors cursor-pointer shrink-0"
+              >RESETAR</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Interactive Grid Puzzle Preview -->
+        <div id="demo-area" class="lg:col-span-6 flex flex-col items-center justify-center p-2 sm:p-4 outline-none" tabindex="0">
+          <!-- Maze Grid -->
+          <div id="maze-grid" aria-label="Seven Place interactive puzzle grid"></div>
+
+          <!-- Controls Row below Grid -->
+          <div id="controls" class="w-full max-w-[440px] mt-5 flex items-end justify-between gap-4">
+            <!-- Left: Arrow Keys / WASD -->
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="flex justify-center">
+                <button type="button" id="k-up" onclick="movePlayer(0, -1)" class="keycap w-9 h-9 flex items-center justify-center relative cursor-pointer" aria-label="Up">
+                  <svg class="w-5 h-5" viewBox="0 0 12 12" fill="#000"><path d="M5 1h2v2h2v2h1v1H7v5H5V6H2V5h1V3h2V1z"/></svg>
+                  <span class="absolute bottom-0.5 right-0.5 text-[7px] font-bold text-gray-500">W</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="k-left" onclick="movePlayer(-1, 0)" class="keycap w-9 h-9 flex items-center justify-center relative cursor-pointer" aria-label="Left">
+                  <svg class="w-5 h-5" viewBox="0 0 12 12" fill="#000"><path d="M1 5h2V3h2V2h1v3h5v2H6v3H5V9H3V7H1V5z"/></svg>
+                  <span class="absolute bottom-0.5 right-0.5 text-[7px] font-bold text-gray-500">A</span>
+                </button>
+                <button type="button" id="k-down" onclick="movePlayer(0, 1)" class="keycap w-9 h-9 flex items-center justify-center relative cursor-pointer" aria-label="Down">
+                  <svg class="w-5 h-5" viewBox="0 0 12 12" fill="#000"><path d="M5 1h2v5h3v1H9v2H7v2H5V9H3V7H2V6h3V1z"/></svg>
+                  <span class="absolute bottom-0.5 right-0.5 text-[7px] font-bold text-gray-500">S</span>
+                </button>
+                <button type="button" id="k-right" onclick="movePlayer(1, 0)" class="keycap w-9 h-9 flex items-center justify-center relative cursor-pointer" aria-label="Right">
+                  <svg class="w-5 h-5" viewBox="0 0 12 12" fill="#000"><path d="M6 2h1v1h2v2h2v2H9v2H7v1H6V7H1V5h5V2z"/></svg>
+                  <span class="absolute bottom-0.5 right-0.5 text-[7px] font-bold text-gray-500">D</span>
+                </button>
+              </div>
+              <span data-i18n="ctrlMove" class="font-mono text-xs text-gray-300 mt-1">mover / SETAS</span>
+            </div>
+
+            <!-- Right: Z / X Action Keys -->
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="flex items-center gap-2">
+                <button type="button" id="k-z" onclick="handleZ()" class="keycap w-10 h-10 flex items-center justify-center font-pixel text-base font-bold relative cursor-pointer" title="Interagir / Avançar inimigo">
+                  Z
+                </button>
+                <button type="button" id="k-x" onclick="handleX()" class="keycap w-10 h-10 flex items-center justify-center font-pixel text-base font-bold relative cursor-pointer" title="Desfazer / Undo">
+                  X
+                </button>
+              </div>
+              <span data-i18n="ctrlInteract" class="font-mono text-xs text-gray-300 mt-1">Z: inimigo | X: desfazer</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME LOGIC SECTION -->
+    <section id="logic" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pb-14">
+      <h2 data-i18n="logicHeading" class="font-pixel text-lg sm:text-xl tracking-wider text-white mb-5">
+        COMO FUNCIONA / LÓGICA DO JOGO
+      </h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <!-- Logic Card 1: 1 Step = 2 Enemy Steps -->
+        <article class="border border-cyanCrisp bg-black p-5 flex flex-col justify-between min-h-[175px] hover:bg-indigoDark/25 transition-colors">
+          <div>
+            <h3 data-i18n="logic1Title" class="font-pixel text-sm sm:text-base text-cyanCrisp mb-2">
+              1 PASSO = 2 DO INIMIGO
+            </h3>
+            <p data-i18n="logic1Desc" class="font-mono text-xs sm:text-sm text-gray-300 leading-relaxed">
+              A cada 1 passo seu no labirinto, o inimigo vermelho anda 2 passos automaticamente em loop.
+            </p>
+          </div>
+          <div class="flex justify-end mt-4 font-pixel text-xs text-red-400">
+            <span>1 &rarr; 2</span>
+          </div>
+        </article>
+
+        <!-- Logic Card 2: Lockers [A] -->
+        <article class="border border-cyanCrisp bg-black p-5 flex flex-col justify-between min-h-[175px] hover:bg-indigoDark/25 transition-colors">
+          <div>
+            <h3 data-i18n="logic2Title" class="font-pixel text-sm sm:text-base text-cyanCrisp mb-2">
+              ARMÁRIOS [A]
+            </h3>
+            <p data-i18n="logic2Desc" class="font-mono text-xs sm:text-sm text-gray-300 leading-relaxed">
+              Entre nos tiles "A" para se esconder. O inimigo vermelho não pode entrar ali e não te captura.
+            </p>
+          </div>
+          <div class="flex justify-end mt-4">
+            <span class="w-8 h-8 border-2 border-amber-700 bg-white text-amber-800 font-pixel text-base flex items-center justify-center">A</span>
+          </div>
+        </article>
+
+        <!-- Logic Card 3: Keys & Locks -->
+        <article class="border border-cyanCrisp bg-black p-5 flex flex-col justify-between min-h-[175px] hover:bg-indigoDark/25 transition-colors">
+          <div>
+            <h3 data-i18n="logic3Title" class="font-pixel text-sm sm:text-base text-cyanCrisp mb-2">
+              CHAVES &amp; FECHADURAS
+            </h3>
+            <p data-i18n="logic3Desc" class="font-mono text-xs sm:text-sm text-gray-300 leading-relaxed">
+              Vermelha, Verde (mais próxima do inimigo) e Amarela abrem seus respectivos bloqueios e a saída.
+            </p>
+          </div>
+          <div class="flex justify-end items-end gap-1.5 mt-4">
+            <span class="w-3.5 h-3.5 bg-red-500 border border-red-300 inline-block"></span>
+            <span class="w-3.5 h-3.5 bg-green-500 border border-green-300 inline-block"></span>
+            <span class="w-3.5 h-3.5 bg-yellow-400 border border-yellow-200 inline-block"></span>
+          </div>
+        </article>
+
+        <!-- Logic Card 4: Key Z & Loop -->
+        <article class="border border-cyanCrisp bg-black p-5 flex flex-col justify-between min-h-[175px] hover:bg-indigoDark/25 transition-colors">
+          <div>
+            <h3 data-i18n="logic4Title" class="font-pixel text-sm sm:text-base text-cyanCrisp mb-2">
+              TECLA Z &amp; LOOP
+            </h3>
+            <p data-i18n="logic4Desc" class="font-mono text-xs sm:text-sm text-gray-300 leading-relaxed">
+              Interagir com Z faz o inimigo vermelho avançar no mapa. Ao chegar no fim, ele inverte a direção.
+            </p>
+          </div>
+          <div class="flex justify-end mt-4">
+            <span class="w-8 h-8 bg-white text-black font-pixel text-sm font-bold flex items-center justify-center border border-gray-400">Z</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD SECTION -->
+    <section id="download" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pb-16">
+      <h2 data-i18n="downloadHeading" class="font-pixel text-lg sm:text-xl tracking-wider text-white mb-5">
+        BAIXAR DEMO
+      </h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Mobile APK Card -->
+        <article class="border border-cyanCrisp bg-black p-6 flex flex-col justify-between gap-5">
+          <div>
+            <div class="inline-block border border-cyanCrisp px-2.5 py-0.5 text-[10px] font-pixel text-cyanCrisp mb-3">ANDROID</div>
+            <h3 data-i18n="dlMobileTitle" class="font-pixel text-lg text-white mb-2">MOBILE (APK)</h3>
+            <p data-i18n="dlMobileDesc" class="font-mono text-sm text-gray-300 leading-relaxed">
+              Baixe a demo oficial de SEVEN PLACE para Android e jogue diretamente no celular.
+            </p>
+          </div>
+          <a
+            href="https://www.mediafire.com/file/0y3lt12rr8pn310/Seven_Place_Demo%25282%2529.apk/file"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="btnDownloadApk"
+            class="w-full sm:w-auto text-center font-pixel text-sm px-6 py-3.5 bg-cyanCrisp text-black font-bold border border-cyanCrisp hover:bg-cyanPale transition-colors"
+          >
+            BAIXAR NO CELULAR (APK)
+          </a>
+        </article>
+
+        <!-- PC Card -->
+        <article class="border border-cyanCrisp/50 bg-indigoDark/20 p-6 flex flex-col justify-between gap-5">
+          <div>
+            <div data-i18n="dlPcBadge" class="inline-block border border-yellow-400/70 px-2.5 py-0.5 text-[10px] font-pixel text-yellow-300 mb-3">EM BREVE</div>
+            <h3 data-i18n="dlPcTitle" class="font-pixel text-lg text-white mb-2">PC (WINDOWS / EMULADOR)</h3>
+            <p data-i18n="dlPcDesc" class="font-mono text-sm text-gray-300 leading-relaxed">
+              A versão nativa para PC está em desenvolvimento. Por enquanto, você pode jogar o APK no PC usando um emulador Android (como BlueStacks ou LDPlayer).
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="openPcModal()"
+            data-i18n="btnPcInfo"
+            class="w-full sm:w-auto text-center font-pixel text-sm px-6 py-3.5 bg-black text-cyanCrisp font-bold border border-cyanCrisp hover:bg-cyanCrisp hover:text-black transition-colors cursor-pointer"
+          >
+            COMO JOGAR NO PC
+          </button>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- PC / EMULATOR MODAL -->
+  <div id="pc-modal" class="fixed inset-0 bg-black/85 z-50 hidden items-center justify-center p-4">
+    <div class="w-full max-w-md border-2 border-cyanCrisp bg-black p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 data-i18n="modalPcTitle" class="font-pixel text-base text-cyanCrisp">PC — EM BREVE</h3>
+        <button type="button" onclick="closePcModal()" class="font-pixel text-xs px-2 py-1 border border-cyanCrisp/60 text-white hover:bg-cyanCrisp hover:text-black cursor-pointer">X</button>
+      </div>
+      <p data-i18n="modalPcText" class="font-mono text-sm text-gray-300 leading-relaxed mb-5">
+        A versão nativa de PC ainda está sendo preparada. Para testar a demo no computador agora, baixe o APK abaixo e abra em um emulador Android (BlueStacks, LDPlayer ou Nox).
+      </p>
+      <div class="flex flex-wrap gap-3 justify-end">
+        <a
+          href="https://www.mediafire.com/file/0y3lt12rr8pn310/Seven_Place_Demo%25282%2529.apk/file"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-i18n="navApk"
+          class="font-pixel text-xs px-4 py-2.5 bg-cyanCrisp text-black border border-cyanCrisp hover:bg-cyanPale"
+        >BAIXAR APK</a>
+        <button
+          type="button"
+          onclick="closePcModal()"
+          data-i18n="btnClose"
+          class="font-pixel text-xs px-4 py-2.5 bg-indigoDark text-white border border-cyanCrisp/60 hover:bg-indigoBot cursor-pointer"
+        >FECHAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer id="community" class="border-t border-cyanCrisp/30 bg-black py-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-gray-400">
+      <p><span class="text-white font-pixel">SEVEN PLACE</span> — DEMO &nbsp;|&nbsp; <span class="text-cyanCrisp font-pixel">DEV: CARLOS EDUARDO</span></p>
+      <p data-i18n="footerNote" class="text-center">
+        1 passo seu = 2 do inimigo vermelho. Pressione Z para avançar o inimigo ou X para desfazer.
+      </p>
+      <div class="flex items-center gap-5">
+        <a href="#logic" data-i18n="navLogic" class="hover:text-cyanCrisp transition-colors">LÓGICA</a>
+        <a href="#download" data-i18n="navDownload" class="hover:text-cyanCrisp transition-colors">BAIXAR</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT: i18n + Interactive Maze Game -->
+  <script>
+    // =========================================================================
+    // 1. LANGUAGE TOGGLE (PT-BR / EN)
+    // =========================================================================
+    const translations = {
+      pt: {
+        navLogic: 'LÓGICA',
+        navControls: 'CONTROLES',
+        navDownload: 'BAIXAR',
+        navApk: 'BAIXAR APK',
+        heroTagline: 'furtividade em grade. colete as chaves, esconda-se nos armários [A] e planeje cada passo: a cada 1 seu, o inimigo anda 2.',
+        btnDownloadApk: 'BAIXAR NO CELULAR (APK)',
+        btnPcSoon: 'PC (EM BREVE / EMULADOR)',
+        btnPlayWeb: 'JOGAR DEMO WEB',
+        btnReset: 'RESETAR',
+        btnPcInfo: 'COMO JOGAR NO PC',
+        btnClose: 'FECHAR',
+        hudKeysLabel: 'CHAVES:',
+        hudStepsLabel: 'PASSOS:',
+        hudHidden: 'ESCONDIDO [A]',
+        hudExposed: 'EXPOSTO',
+        hudReady: 'Use WASD/Setas, Z avança inimigo, X desfaz',
+        hudReset: 'Fase reiniciada!',
+        hudUndo: 'Última jogada desfeita',
+        hudNoUndo: 'Nada para desfazer',
+        hudWait: 'Inimigo avançou 2 passos (Z)',
+        hudKeyYellow: 'Chave amarela coletada!',
+        hudKeyRed: 'Chave vermelha coletada!',
+        hudKeyGreen: 'Chave verde coletada!',
+        hudUnlockedRed: 'Fechadura vermelha aberta!',
+        hudUnlockedGreen: 'Fechadura verde aberta!',
+        hudNeedKeyRed: 'Precisa da chave vermelha!',
+        hudNeedKeyGreen: 'Precisa da chave verde!',
+        hudNeedKeyYellow: 'Precisa da chave amarela!',
+        hudLocker: 'Escondido no armário [A]!',
+        hudCaught: 'CAPTURADO! Pressione X ou RESETAR',
+        hudWin: 'SAÍDA ALCANÇADA! Pressione RESETAR',
+        ctrlMove: 'mover / SETAS',
+        ctrlInteract: 'Z: inimigo | X: desfazer',
+        logicHeading: 'COMO FUNCIONA / LÓGICA DO JOGO',
+        logic1Title: '1 PASSO = 2 DO INIMIGO',
+        logic1Desc: 'A cada 1 passo seu no labirinto, o inimigo vermelho anda 2 passos automaticamente em loop.',
+        logic2Title: 'ARMÁRIOS [A]',
+        logic2Desc: 'Entre nos tiles "A" para se esconder. O inimigo vermelho não pode entrar ali e não te captura.',
+        logic3Title: 'CHAVES & FECHADURAS',
+        logic3Desc: 'Vermelha, Verde (mais próxima do inimigo) e Amarela abrem seus respectivos bloqueios e a saída.',
+        logic4Title: 'TECLA Z & LOOP',
+        logic4Desc: 'Interagir com Z faz o inimigo vermelho avançar no mapa. Ao chegar no fim, ele inverte a direção.',
+        downloadHeading: 'BAIXAR DEMO',
+        dlMobileTitle: 'MOBILE (APK)',
+        dlMobileDesc: 'Baixe a demo oficial de SEVEN PLACE para Android e jogue diretamente no celular.',
+        dlPcBadge: 'EM BREVE',
+        dlPcTitle: 'PC (WINDOWS / EMULADOR)',
+        dlPcDesc: 'A versão nativa para PC está em desenvolvimento. Por enquanto, você pode jogar o APK no PC usando um emulador Android (como BlueStacks ou LDPlayer).',
+        modalPcTitle: 'PC — EM BREVE',
+        modalPcText: 'A versão nativa de PC ainda está sendo preparada. Para testar a demo no computador agora, baixe o APK abaixo e abra em um emulador Android (BlueStacks, LDPlayer ou Nox).',
+        footerNote: '1 passo seu = 2 do inimigo vermelho. Pressione Z para avançar o inimigo ou X para desfazer.',
+      },
+      en: {
+        navLogic: 'LOGIC',
+        navControls: 'CONTROLS',
+        navDownload: 'DOWNLOAD',
+        navApk: 'DOWNLOAD APK',
+        heroTagline: 'grid stealth puzzle. collect keys, hide inside [A] lockers, and plan every move: 1 step for you = 2 for the enemy.',
+        btnDownloadApk: 'DOWNLOAD ON MOBILE (APK)',
+        btnPcSoon: 'PC (COMING SOON / EMULATOR)',
+        btnPlayWeb: 'PLAY WEB DEMO',
+        btnReset: 'RESET',
+        btnPcInfo: 'HOW TO PLAY ON PC',
+        btnClose: 'CLOSE',
+        hudKeysLabel: 'KEYS:',
+        hudStepsLabel: 'STEPS:',
+        hudHidden: 'HIDDEN [A]',
+        hudExposed: 'EXPOSED',
+        hudReady: 'Use WASD/Arrows, Z advances enemy, X undo',
+        hudReset: 'Level reset!',
+        hudUndo: 'Undid last move',
+        hudNoUndo: 'Nothing to undo',
+        hudWait: 'Enemy moved 2 steps (Z)',
+        hudKeyYellow: 'Yellow key collected!',
+        hudKeyRed: 'Red key collected!',
+        hudKeyGreen: 'Green key collected!',
+        hudUnlockedRed: 'Red lock opened!',
+        hudUnlockedGreen: 'Green lock opened!',
+        hudNeedKeyRed: 'Red key required!',
+        hudNeedKeyGreen: 'Green key required!',
+        hudNeedKeyYellow: 'Yellow key required!',
+        hudLocker: 'Hidden inside locker [A]!',
+        hudCaught: 'CAUGHT! Press X or RESET',
+        hudWin: 'EXIT REACHED! Press RESET',
+        ctrlMove: 'move / ARROWS',
+        ctrlInteract: 'Z: enemy | X: undo',
+        logicHeading: 'HOW IT WORKS / GAME LOGIC',
+        logic1Title: '1 STEP = 2 ENEMY STEPS',
+        logic1Desc: 'For every 1 step you take, the red enemy automatically takes 2 steps along its loop.',
+        logic2Title: 'LOCKERS [A]',
+        logic2Desc: 'Step into "A" tiles to hide. The red enemy cannot enter lockers and cannot catch you inside.',
+        logic3Title: 'KEYS & LOCKS',
+        logic3Desc: 'Red, Green (closest to the enemy), and Yellow keys unlock their matching barriers and exit.',
+        logic4Title: 'KEY Z & LOOP',
+        logic4Desc: 'Interacting with Z advances the red enemy along its route. At the end, it reverses direction.',
+        downloadHeading: 'DOWNLOAD DEMO',
+        dlMobileTitle: 'MOBILE (APK)',
+        dlMobileDesc: 'Download the official SEVEN PLACE Android demo and play directly on your phone.',
+        dlPcBadge: 'COMING SOON',
+        dlPcTitle: 'PC (WINDOWS / EMULATOR)',
+        dlPcDesc: 'The native PC version is in development. For now, you can play the APK on PC using an Android emulator (like BlueStacks or LDPlayer).',
+        modalPcTitle: 'PC — COMING SOON',
+        modalPcText: 'The native PC version is still in progress. To try the demo on PC right now, download the APK below and open it in an Android emulator (BlueStacks, LDPlayer, or Nox).',
+        footerNote: '1 step for you = 2 for the red enemy. Press Z to advance the enemy or X to undo.',
+      },
+    };
+
+    let currentLang = 'pt';
+    let lastStatusKey = 'hudReady';
+
+    function setLang(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (translations[lang][key]) {
+          el.textContent = translations[lang][key];
+        }
+      });
+
+      const btnPt = document.getElementById('btn-pt');
+      const btnEn = document.getElementById('btn-en');
+      if (lang === 'pt') {
+        btnPt.className = 'px-2.5 py-1.5 bg-cyanCrisp text-black transition-colors cursor-pointer';
+        btnEn.className = 'px-2.5 py-1.5 text-cyanCrisp hover:bg-indigoDark transition-colors cursor-pointer';
+      } else {
+        btnEn.className = 'px-2.5 py-1.5 bg-cyanCrisp text-black transition-colors cursor-pointer';
+        btnPt.className = 'px-2.5 py-1.5 text-cyanCrisp hover:bg-indigoDark transition-colors cursor-pointer';
+      }
+
+      setStatus(lastStatusKey);
+    }
+
+    function setStatus(key) {
+      lastStatusKey = key;
+      const el = document.getElementById('hud-status');
+      if (el && translations[currentLang][key]) {
+        el.textContent = translations[currentLang][key];
+      }
+    }
+
+    // =========================================================================
+    // 3. MAZE LEVEL DEFINITION & REAL GAME LOGIC
+    //    - 1 Player Step = 2 Enemy Patrol Steps
+    //    - Enemy loops back and forth (reverses direction at route ends)
+    //    - Lockers [A]: Player hides inside; enemy cannot enter or catch player
+    //    - Key Z: Wait / Interact -> enemy advances 2 steps
+    //    - Key X: Undo last move
+    // =========================================================================
+    const BASE_MAP = [
+      '      G      ',
+      ' A.........A ',
+      '  .       .  ',
+      '  .       .  ',
+      'yR.       . A',
+      '  .       ...',
+      '  .       . g',
+      '  .A     rN..',
+      '  .       .  ',
+      '  .       .  ',
+      '  .       .  ',
+    ];
+
+    const ROWS = BASE_MAP.length;
+    const COLS = BASE_MAP[0].length;
+
+    // Red enemy patrol route (loops forward then reverses)
+    const ENEMY_PATH = [
+      { x: 10, y: 10 },
+      { x: 10, y: 9 },
+      { x: 10, y: 8 },
+      { x: 10, y: 7 },
+      { x: 10, y: 6 },
+      { x: 10, y: 5 },
+      { x: 10, y: 4 },
+      { x: 10, y: 3 },
+      { x: 10, y: 2 },
+      { x: 10, y: 1 },
+      { x: 9, y: 1 },
+      { x: 8, y: 1 },
+      { x: 7, y: 1 },
+      { x: 6, y: 1 },
+      { x: 5, y: 1 },
+      { x: 4, y: 1 },
+      { x: 3, y: 1 },
+      { x: 2, y: 1 },
+      { x: 2, y: 2 },
+      { x: 2, y: 3 },
+      { x: 2, y: 4 },
+      { x: 2, y: 5 },
+      { x: 2, y: 6 },
+      { x: 2, y: 7 },
+      { x: 2, y: 8 },
+      { x: 2, y: 9 },
+      { x: 2, y: 10 },
+    ];
+
+    let player = { x: 2, y: 8 };
+    let enemyIdx = 4; // starts at (10, 6)
+    let enemyDir = 1; // 1 forward, -1 reverse
+    let steps = 0;
+    let keys = { yellow: false, red: false, green: false };
+    let collected = new Set(); // "x,y"
+    let unlocked = new Set();  // "x,y"
+    let history = [];
+    let won = false;
+    let caught = false;
+
+    const mazeEl = document.getElementById('maze-grid');
+
+    function isPlayerHidden() {
+      return BASE_MAP[player.y][player.x] === 'A';
+    }
+
+    function getEnemyPos() {
+      return ENEMY_PATH[enemyIdx];
+    }
+
+    function cloneState() {
+      return {
+        player: { ...player },
+        enemyIdx,
+        enemyDir,
+        steps,
+        keys: { ...keys },
+        collected: new Set(collected),
+        unlocked: new Set(unlocked),
+        won,
+        caught,
+      };
+    }
+
+    function restoreState(state) {
+      player = { ...state.player };
+      enemyIdx = state.enemyIdx;
+      enemyDir = state.enemyDir;
+      steps = state.steps;
+      keys = { ...state.keys };
+      collected = new Set(state.collected);
+      unlocked = new Set(state.unlocked);
+      won = state.won;
+      caught = state.caught;
+      render();
+    }
+
+    function stepEnemyOnce() {
+      let nextIdx = enemyIdx + enemyDir;
+      if (nextIdx >= ENEMY_PATH.length) {
+        enemyDir = -1;
+        nextIdx = enemyIdx + enemyDir;
+      } else if (nextIdx < 0) {
+        enemyDir = 1;
+        nextIdx = enemyIdx + enemyDir;
+      }
+      enemyIdx = nextIdx;
+
+      const e = getEnemyPos();
+      if (!isPlayerHidden() && e.x === player.x && e.y === player.y) {
+        caught = true;
+      }
+    }
+
+    function advanceEnemyTwoSteps() {
+      for (let i = 0; i < 2; i++) {
+        if (caught || won) break;
+        stepEnemyOnce();
+      }
+    }
+
+    function updateHUD() {
+      const bY = document.getElementById('key-badge-yellow');
+      const bR = document.getElementById('key-badge-red');
+      const bG = document.getElementById('key-badge-green');
+      bY.className = keys.yellow
+        ? 'w-3.5 h-3.5 inline-block border border-yellow-300 bg-yellow-400'
+        : 'w-3.5 h-3.5 inline-block border border-yellow-500/40 bg-transparent';
+      bR.className = keys.red
+        ? 'w-3.5 h-3.5 inline-block border border-red-300 bg-red-500'
+        : 'w-3.5 h-3.5 inline-block border border-red-500/40 bg-transparent';
+      bG.className = keys.green
+        ? 'w-3.5 h-3.5 inline-block border border-green-300 bg-green-500'
+        : 'w-3.5 h-3.5 inline-block border border-green-500/40 bg-transparent';
+
+      const stepsEl = document.getElementById('hud-steps');
+      if (stepsEl) stepsEl.textContent = steps;
+
+      const stateEl = document.getElementById('hud-state');
+      if (stateEl) {
+        if (isPlayerHidden()) {
+          stateEl.textContent = translations[currentLang].hudHidden;
+          stateEl.className = 'px-1.5 py-0.5 border border-cyanCrisp text-cyanCrisp text-[10px] font-pixel';
+        } else {
+          stateEl.textContent = translations[currentLang].hudExposed;
+          stateEl.className = 'px-1.5 py-0.5 border border-red-500/60 text-red-300 text-[10px] font-pixel';
+        }
+      }
+    }
+
+    function render() {
+      mazeEl.innerHTML = '';
+      const enemy = getEnemyPos();
+
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const ch = BASE_MAP[y][x];
+          const posKey = `${x},${y}`;
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+
+          if (ch === ' ') {
+            cell.classList.add('cell-empty');
+          } else if (ch === 'G') {
+            cell.classList.add('cell-goal');
+            cell.innerHTML = svgPedestal('#facc15');
+          } else if (ch === 'A') {
+            cell.classList.add('cell-door-brown');
+            cell.innerHTML = SVG_DOOR_A;
+          } else if (ch === 'R' && !unlocked.has(posKey)) {
+            cell.classList.add('cell-block-red');
+            cell.innerHTML = svgPedestal('#dc2626');
+          } else if (ch === 'N' && !unlocked.has(posKey)) {
+            cell.classList.add('cell-block-green');
+            cell.innerHTML = svgPedestal('#16a34a');
+          } else {
+            cell.classList.add('cell-path');
+            if (ch === 'y' && !collected.has(posKey)) {
+              cell.innerHTML = svgKey('#facc15');
+            } else if (ch === 'r' && !collected.has(posKey)) {
+              cell.innerHTML = svgKey('#ef4444');
+            } else if (ch === 'g' && !collected.has(posKey)) {
+              cell.innerHTML = svgKey('#22c55e');
+            }
+          }
+
+          if (enemy.x === x && enemy.y === y) {
+            cell.innerHTML = SVG_ENEMY;
+          }
+
+          if (player.x === x && player.y === y) {
+            cell.innerHTML = SVG_PLAYER;
+            if (ch === 'A') {
+              cell.style.outlineColor = '#22d3ee';
+            }
+          }
+
+          mazeEl.appendChild(cell);
+        }
+      }
+
+      updateHUD();
+    }
+
+    function flashKeycap(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 120);
+    }
+
+    function movePlayer(dx, dy) {
+      if (dx === 0 && dy === -1) flashKeycap('k-up');
+      if (dx === 0 && dy === 1) flashKeycap('k-down');
+      if (dx === -1 && dy === 0) flashKeycap('k-left');
+      if (dx === 1 && dy === 0) flashKeycap('k-right');
+
+      if (won || caught) return;
+
+      const nx = player.x + dx;
+      const ny = player.y + dy;
+
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) return;
+
+      const ch = BASE_MAP[ny][nx];
+      const posKey = `${nx},${ny}`;
+
+      if (ch === ' ') return;
+
+      // Red lock gate
+      if (ch === 'R' && !unlocked.has(posKey)) {
+        if (keys.red) {
+          history.push(cloneState());
+          unlocked.add(posKey);
+          player = { x: nx, y: ny };
+          steps++;
+          setStatus('hudUnlockedRed');
+          advanceEnemyTwoSteps();
+          if (caught) setStatus('hudCaught');
+          render();
+        } else {
+          setStatus('hudNeedKeyRed');
+        }
+        return;
+      }
+
+      // Green lock gate
+      if (ch === 'N' && !unlocked.has(posKey)) {
+        if (keys.green) {
+          history.push(cloneState());
+          unlocked.add(posKey);
+          player = { x: nx, y: ny };
+          steps++;
+          setStatus('hudUnlockedGreen');
+          advanceEnemyTwoSteps();
+          if (caught) setStatus('hudCaught');
+          render();
+        } else {
+          setStatus('hudNeedKeyGreen');
+        }
+        return;
+      }
+
+      // Save undo snapshot
+      history.push(cloneState());
+      player = { x: nx, y: ny };
+      steps++;
+
+      // Check direct bump with enemy (only if not hidden)
+      const e = getEnemyPos();
+      if (!isPlayerHidden() && e.x === player.x && e.y === player.y) {
+        caught = true;
+        setStatus('hudCaught');
+        render();
+        return;
+      }
+
+      // Collect keys
+      if (ch === 'y' && !collected.has(posKey)) {
+        collected.add(posKey);
+        keys.yellow = true;
+        setStatus('hudKeyYellow');
+      } else if (ch === 'r' && !collected.has(posKey)) {
+        collected.add(posKey);
+        keys.red = true;
+        setStatus('hudKeyRed');
+      } else if (ch === 'g' && !collected.has(posKey)) {
+        collected.add(posKey);
+        keys.green = true;
+        setStatus('hudKeyGreen');
+      } else if (ch === 'A') {
+        setStatus('hudLocker');
+      } else if (ch === 'G') {
+        if (keys.yellow) {
+          won = true;
+          setStatus('hudWin');
+          render();
+          return;
+        } else {
+          setStatus('hudNeedKeyYellow');
+        }
+      }
+
+      // 1 Player Step = 2 Enemy Steps
+      advanceEnemyTwoSteps();
+      if (caught) setStatus('hudCaught');
+      render();
+    }
+
+    // Z: Interact / Advance enemy 2 steps along loop
+    function handleZ() {
+      flashKeycap('k-z');
+      if (won || caught) return;
+      history.push(cloneState());
+      steps++;
+      advanceEnemyTwoSteps();
+      setStatus(caught ? 'hudCaught' : 'hudWait');
+      render();
+    }
+
+    // X: Undo last move
+    function handleX() {
+      flashKeycap('k-x');
+      if (history.length > 0) {
+        const prev = history.pop();
+        restoreState(prev);
+        setStatus('hudUndo');
+      } else {
+        setStatus('hudNoUndo');
+      }
+    }
+
+    function resetGame() {
+      player = { x: 2, y: 8 };
+      enemyIdx = 4;
+      enemyDir = 1;
+      steps = 0;
+      keys = { yellow: false, red: false, green: false };
+      collected.clear();
+      unlocked.clear();
+      history = [];
+      won = false;
+      caught = false;
+      setStatus('hudReset');
+      render();
+    }
+
+    function openPcModal() {
+      const m = document.getElementById('pc-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closePcModal() {
+      const m = document.getElementById('pc-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function restoreState(state) {
+      player = { ...state.player };
+      keys = { ...state.keys };
+      collected = new Set(state.collected);
+      unlocked = new Set(state.unlocked);
+      won = state.won;
+      render();
+    }
+
+    function updateKeyHUD() {
+      const bY = document.getElementById('key-badge-yellow');
+      const bR = document.getElementById('key-badge-red');
+      const bG = document.getElementById('key-badge-green');
+      bY.className = keys.yellow
+        ? 'w-3.5 h-3.5 inline-block border border-yellow-300 bg-yellow-400'
+        : 'w-3.5 h-3.5 inline-block border border-yellow-500/40 bg-transparent';
+      bR.className = keys.red
+        ? 'w-3.5 h-3.5 inline-block border border-red-300 bg-red-500'
+        : 'w-3.5 h-3.5 inline-block border border-red-500/40 bg-transparent';
+      bG.className = keys.green
+        ? 'w-3.5 h-3.5 inline-block border border-green-300 bg-green-500'
+        : 'w-3.5 h-3.5 inline-block border border-green-500/40 bg-transparent';
+    }
+
+    function render() {
+      mazeEl.innerHTML = '';
+
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const ch = BASE_MAP[y][x];
+          const posKey = `${x},${y}`;
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+
+          if (ch === ' ') {
+            cell.classList.add('cell-empty');
+          } else if (ch === 'G') {
+            cell.classList.add('cell-goal');
+            cell.innerHTML = svgPedestal('#facc15');
+          } else if (ch === 'A') {
+            cell.classList.add('cell-door-brown');
+            cell.innerHTML = SVG_DOOR_A;
+          } else if (ch === 'R' && !unlocked.has(posKey)) {
+            cell.classList.add('cell-block-red');
+            cell.innerHTML = svgPedestal('#dc2626');
+          } else if (ch === 'N' && !unlocked.has(posKey)) {
+            cell.classList.add('cell-block-green');
+            cell.innerHTML = svgPedestal('#16a34a');
+          } else {
+            cell.classList.add('cell-path');
+            if (ch === 'y' && !collected.has(posKey)) {
+              cell.innerHTML = svgKey('#facc15');
+            } else if (ch === 'r' && !collected.has(posKey)) {
+              cell.innerHTML = svgKey('#ef4444');
+            } else if (ch === 'g' && !collected.has(posKey)) {
+              cell.innerHTML = svgKey('#22c55e');
+            } else if (ch === 'E') {
+              cell.innerHTML = SVG_ENEMY;
+            }
+          }
+
+          if (player.x === x && player.y === y) {
+            cell.innerHTML = SVG_PLAYER;
+          }
+
+          mazeEl.appendChild(cell);
+        }
+      }
+
+      updateKeyHUD();
+    }
+
+    function flashKeycap(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 120);
+    }
+
+    function movePlayer(dx, dy) {
+      if (dx === 0 && dy === -1) flashKeycap('k-up');
+      if (dx === 0 && dy === 1) flashKeycap('k-down');
+      if (dx === -1 && dy === 0) flashKeycap('k-left');
+      if (dx === 1 && dy === 0) flashKeycap('k-right');
+
+      const nx = player.x + dx;
+      const ny = player.y + dy;
+
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) return;
+
+      const ch = BASE_MAP[ny][nx];
+      const posKey = `${nx},${ny}`;
+
+      if (ch === ' ') return;
+
+      // Red lock gate
+      if (ch === 'R' && !unlocked.has(posKey)) {
+        if (keys.red) {
+          history.push(cloneState());
+          unlocked.add(posKey);
+          player = { x: nx, y: ny };
+          setStatus('hudUnlockedRed');
+          render();
+        } else {
+          setStatus('hudNeedKeyRed');
+        }
+        return;
+      }
+
+      // Green lock gate
+      if (ch === 'N' && !unlocked.has(posKey)) {
+        if (keys.green) {
+          history.push(cloneState());
+          unlocked.add(posKey);
+          player = { x: nx, y: ny };
+          setStatus('hudUnlockedGreen');
+          render();
+        } else {
+          setStatus('hudNeedKeyGreen');
+        }
+        return;
+      }
+
+      // Enemy tile
+      if (ch === 'E') {
+        setStatus('hudEnemy');
+        return;
+      }
+
+      // Save undo snapshot
+      history.push(cloneState());
+      player = { x: nx, y: ny };
+
+      // Collect keys
+      if (ch === 'y' && !collected.has(posKey)) {
+        collected.add(posKey);
+        keys.yellow = true;
+        setStatus('hudKeyYellow');
+      } else if (ch === 'r' && !collected.has(posKey)) {
+        collected.add(posKey);
+        keys.red = true;
+        setStatus('hudKeyRed');
+      } else if (ch === 'g' && !collected.has(posKey)) {
+        collected.add(posKey);
+        keys.green = true;
+        setStatus('hudKeyGreen');
+      } else if (ch === 'A') {
+        setStatus('hudPortal');
+      } else if (ch === 'G') {
+        if (keys.yellow) {
+          won = true;
+          setStatus('hudWin');
+        } else {
+          setStatus('hudNeedKeyYellow');
+        }
+      }
+
+      render();
+    }
+
+    function handleZ() {
+      flashKeycap('k-z');
+      player = { x: 2, y: 8 };
+      keys = { yellow: false, red: false, green: false };
+      collected.clear();
+      unlocked.clear();
+      history = [];
+      won = false;
+      setStatus('hudReset');
+      render();
+    }
+
+    function handleX() {
+      flashKeycap('k-x');
+      if (history.length > 0) {
+        const prev = history.pop();
+        restoreState(prev);
+        setStatus('hudUndo');
+      } else {
+        setStatus('hudNoUndo');
+      }
+    }
+
+    function focusDemo(e) {
+      if (e) e.preventDefault();
+      const demo = document.getElementById('demo-area');
+      demo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      demo.focus({ preventScroll: true });
+      demo.classList.add('demo-focused');
+      setTimeout(() => demo.classList.remove('demo-focused'), 900);
+    }
+
+    // Keyboard Controls
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+        e.preventDefault();
+      }
+      if (k === 'w' || k === 'arrowup') movePlayer(0, -1);
+      else if (k === 's' || k === 'arrowdown') movePlayer(0, 1);
+      else if (k === 'a' || k === 'arrowleft') movePlayer(-1, 0);
+      else if (k === 'd' || k === 'arrowright') movePlayer(1, 0);
+      else if (k === 'z') handleZ();
+      else if (k === 'x') handleX();
+    });
+
+    // Initial render
+    window.onload = function () {
+      render();
+    };
+  </script>
+</body>
+</html>
